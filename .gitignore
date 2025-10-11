@@ -1,0 +1,30 @@
+# Dependencias de Node
+/node_modules
+/npm-debug.log*
+.DS_Store
+
+# Archivos de Entorno y Secretos
+# ¡CRUCIAL! Contiene tus credenciales de SQL Server y JWT Secret.
+.env
+
+# Logs y Cache
+logs/
+*.log
+npm-debug.log*
+yarn-error.log
+
+# Archivos de build y temporales
+/dist
+/build
+/tmp
+
+# Configuraciones de editores (VS Code)
+.vscode/
+
+# Configuraciones de Sequelize (si usas la CLI)
+# /config/config.json
+# /migrations
+# /seeders
+
+# Archivos generados por Windows
+Thumbs.db

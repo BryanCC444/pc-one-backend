@@ -1,8 +1,8 @@
 // server.js
 const express = require('express');
 const dotenv = require('dotenv');
-const db = require('./src/config/db.config'); // Importa la configuración de la DB
-const router = require('./src/routes/index'); // Importa las rutas principales
+const sequelize = require('./src/config/db.config'); // Importa la configuración de la DB
+const serverConfig = require('./src/config/server.config'); // Importa la configuración del servidor
 
 dotenv.config();
 
@@ -11,26 +11,54 @@ const app = express();
 // Middleware para parsear JSON
 app.use(express.json());
 
-// Conexión a la base de datos
-db.sequelize.authenticate()
-    .then(() => {
-        console.log('Conexión a la base de datos SQL Server exitosa.');
-        
-        // Sincroniza los modelos (solo necesario en desarrollo)
-        db.sequelize.sync({ force: false }).then(() => {
-            console.log('Tablas sincronizadas.');
-        });
+// Variable para guardar el estado de la conexión
+let dbConnected = false;
 
+// Conexión a la base de datos
+sequelize.authenticate()
+    .then(() => {
+        console.log('✅ Conexión a la base de datos SQL Server exitosa.');
+        dbConnected = true;
     })
     .catch(err => {
-        console.error('Error al conectar con la base de datos:', err.message);
+        console.error('❌ Error al conectar con la base de datos:', err.message);
+        dbConnected = false;
     });
 
-// Rutas
-app.use('/api', router); // Prefijo /api para todas las rutas
+// Ruta principal de verificación
+app.get('/', (req, res) => {
+    res.status(200).json({
+        success: true,
+        message: '✅ ¡API funcionando correctamente!',
+        api: {
+            name: serverConfig.app.name,
+            version: serverConfig.app.version,
+            environment: serverConfig.nodeEnv
+        },
+        database: {
+            connected: dbConnected,
+            status: dbConnected ? 'Conectado a SQL Server' : 'No conectado'
+        },
+        timestamp: new Date().toISOString()
+    });
+});
 
-const PORT = process.env.PORT || 3000;
+// Ruta de health check
+app.get('/health', (req, res) => {
+    res.status(200).json({
+        status: dbConnected ? 'OK' : 'WARNING',
+        uptime: process.uptime(),
+        database: dbConnected,
+        timestamp: new Date().toISOString()
+    });
+});
 
-app.listen(PORT, () => {
-    console.log(`Servidor Express corriendo en el puerto ${PORT}`);
+// Iniciar servidor
+app.listen(serverConfig.port, () => {
+    console.log(`\n🚀 ${serverConfig.app.name} v${serverConfig.app.version}`);
+    console.log(`📡 Servidor corriendo en http://localhost:${serverConfig.port}`);
+    console.log(`🌍 Entorno: ${serverConfig.nodeEnv}`);
+    console.log(`\n📍 Rutas disponibles:`);
+    console.log(`   - GET http://localhost:${serverConfig.port}/`);
+    console.log(`   - GET http://localhost:${serverConfig.port}/health`);
 });

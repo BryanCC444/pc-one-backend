@@ -1,7 +1,7 @@
 // server.js
 const express = require('express');
 const dotenv = require('dotenv');
-const sequelize = require('./src/config/db.config'); // Importa la configuración de la DB
+const db = require('./src/models'); // Importa todos los modelos y relaciones
 const serverConfig = require('./src/config/server.config'); // Importa la configuración del servidor
 
 dotenv.config();
@@ -14,11 +14,23 @@ app.use(express.json());
 // Variable para guardar el estado de la conexión
 let dbConnected = false;
 
-// Conexión a la base de datos
-sequelize.authenticate()
-    .then(() => {
+// Conexión a la base de datos y sincronización de modelos
+db.sequelize.authenticate()
+    .then(async () => {
         console.log('✅ Conexión a la base de datos SQL Server exitosa.');
         dbConnected = true;
+        
+        // Sincronizar modelos con la base de datos
+        // alter: true actualiza las tablas sin borrar datos
+        // force: false NO borra las tablas existentes
+        await db.sequelize.sync({ alter: true });
+        console.log('✅ Modelos sincronizados con la base de datos.');
+        console.log('📋 Tablas creadas/actualizadas:');
+        console.log('   - users');
+        console.log('   - categories');
+        console.log('   - events');
+        console.log('   - event_registrations');
+        console.log('   - confirmation_tokens');
     })
     .catch(err => {
         console.error('❌ Error al conectar con la base de datos:', err.message);

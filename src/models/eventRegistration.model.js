@@ -88,7 +88,10 @@ const EventRegistration = sequelize.define('EventRegistration', {
   confirmationToken: {
     type: DataTypes.STRING(100),
     allowNull: true,
-    unique: true
+    unique: {
+      name: 'unique_confirmation_token',
+      msg: 'Token ya existe'
+    }
   },
   confirmationTokenExpiry: {
     type: DataTypes.DATE,
@@ -160,31 +163,39 @@ const EventRegistration = sequelize.define('EventRegistration', {
   timestamps: true,
   indexes: [
     {
+      name: 'idx_event_registrations_eventId',
       fields: ['eventId']
     },
     {
+      name: 'idx_event_registrations_userId',
       fields: ['userId']
     },
     {
+      name: 'idx_event_registrations_attendeeEmail',
       fields: ['attendeeEmail']
     },
     {
+      name: 'idx_event_registrations_status',
       fields: ['status']
     },
     {
+      name: 'idx_event_registrations_confirmationToken',
       fields: ['confirmationToken']
     },
     {
+      name: 'idx_event_registrations_isConfirmed',
       fields: ['isConfirmed']
     },
     {
+      name: 'idx_event_registrations_registrationDate',
       fields: ['registrationDate']
-    },
-    {
-      unique: true,
+    }
+  ],
+  uniqueKeys: {
+    unique_event_email: {
       fields: ['eventId', 'attendeeEmail']
     }
-  ]
+  }
 });
 
 module.exports = EventRegistration;

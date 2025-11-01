@@ -9,11 +9,17 @@ const eventRoutes = require('./event.routes');
 router.get('/', (req, res) => {
     res.status(200).json({
         success: true,
-        message: '¡API funcionando correctamente! ✅',
+        message: '✅ ¡API funcionando correctamente!',
         api: {
             name: serverConfig.app.name,
             version: serverConfig.app.version,
-            environment: serverConfig.nodeEnv
+            environment: serverConfig.nodeEnv,
+            apiPrefix: serverConfig.app.apiPrefix
+        },
+        database: {
+            connected: req.app.locals.dbConnected,
+            status: req.app.locals.dbConnected ? 'Conectado a SQL Server' : 'No conectado',
+            error: req.app.locals.dbError
         },
         endpoints: {
             auth: `${serverConfig.app.apiPrefix}/auth`,
@@ -26,27 +32,29 @@ router.get('/', (req, res) => {
 
 // Ruta de health check
 router.get('/health', (req, res) => {
-    res.status(200).json({
-        status: 'OK',
+    const statusCode = req.app.locals.dbConnected ? 200 : 503;
+    
+    res.status(statusCode).json({
+        status: req.app.locals.dbConnected ? 'healthy' : 'unhealthy',
         uptime: process.uptime(),
         timestamp: new Date().toISOString(),
+        database: {
+            connected: req.app.locals.dbConnected,
+            error: req.app.locals.dbError
+        },
+        memory: {
+            used: `${Math.round(process.memoryUsage().heapUsed / 1024 / 1024)} MB`,
+            total: `${Math.round(process.memoryUsage().heapTotal / 1024 / 1024)} MB`
+        },
         environment: serverConfig.nodeEnv
     });
 });
 
+// ==================== RUTAS DE LA API ====================
 // Rutas de autenticación
-//router.use('/auth', authRoutes);
+router.use('/auth', authRoutes);
 
 // Rutas de eventos
-//router.use('/events', eventRoutes);
-
-// Manejo de rutas no encontradas
-router.use('*', (req, res) => {
-    res.status(404).json({
-        success: false,
-        message: 'Ruta no encontrada',
-        path: req.originalUrl
-    });
-});
+router.use('/events', eventRoutes);
 
 module.exports = router;

@@ -46,6 +46,6 @@ module.exports = {
     app: {
         name: 'Event Directory API',
         version: '1.0.0',
-        apiPrefix: '/api'
+        apiPrefix: '/api/v1'
     }
 };

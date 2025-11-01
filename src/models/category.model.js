@@ -11,7 +11,10 @@ const Category = sequelize.define('Category', {
   name: {
     type: DataTypes.STRING(100),
     allowNull: false,
-    unique: true,
+    unique: {
+      name: 'unique_category_name',
+      msg: 'Esta categoría ya existe'
+    },
     validate: {
       notEmpty: true,
       len: [2, 100]
@@ -24,7 +27,10 @@ const Category = sequelize.define('Category', {
   slug: {
     type: DataTypes.STRING(100),
     allowNull: false,
-    unique: true,
+    unique: {
+      name: 'unique_category_slug',
+      msg: 'Este slug ya existe'
+    },
     validate: {
       notEmpty: true,
       is: /^[a-z0-9-]+$/
@@ -52,10 +58,7 @@ const Category = sequelize.define('Category', {
   timestamps: true,
   indexes: [
     {
-      unique: true,
-      fields: ['slug']
-    },
-    {
+      name: 'idx_categories_isActive',
       fields: ['isActive']
     }
   ]

@@ -189,7 +189,10 @@ const Event = sequelize.define('Event', {
   slug: {
     type: DataTypes.STRING(250),
     allowNull: false,
-    unique: true,
+    unique: {
+      name: 'unique_event_slug',
+      msg: 'Este slug ya existe'
+    },
     validate: {
       notEmpty: true,
       is: /^[a-z0-9-]+$/
@@ -244,41 +247,30 @@ const Event = sequelize.define('Event', {
   timestamps: true,
   indexes: [
     {
-      unique: true,
-      fields: ['slug']
-    },
-    {
+      name: 'idx_events_status',
       fields: ['status']
     },
     {
+      name: 'idx_events_startDate',
       fields: ['startDate']
     },
     {
+      name: 'idx_events_categoryId',
       fields: ['categoryId']
     },
     {
+      name: 'idx_events_createdBy',
       fields: ['createdBy']
     },
     {
+      name: 'idx_events_isPublished',
       fields: ['isPublished']
     },
     {
+      name: 'idx_events_availableSpots',
       fields: ['availableSpots']
     }
-  ],
-  hooks: {
-    // Hook para actualizar el estado a 'sold_out' cuando se llena
-    beforeSave: async (event) => {
-      if (event.availableSpots === 0 && event.status === 'published') {
-        event.status = 'sold_out';
-      }
-      
-      // Si se vuelven a abrir espacios, cambiar de sold_out a published
-      if (event.availableSpots > 0 && event.status === 'sold_out') {
-        event.status = 'published';
-      }
-    }
-  }
+  ]
 });
 
 module.exports = Event;

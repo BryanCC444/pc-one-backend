@@ -19,7 +19,10 @@ const User = sequelize.define('User', {
   email: {
     type: DataTypes.STRING(100),
     allowNull: false,
-    unique: true,
+    unique: {
+      name: 'unique_email',
+      msg: 'Este email ya está registrado'
+    },
     validate: {
       isEmail: true,
       notEmpty: true
@@ -37,7 +40,7 @@ const User = sequelize.define('User', {
     allowNull: true
   },
   role: {
-    type: DataTypes.ENUM('user', 'admin', 'organizer'),
+    type: DataTypes.STRING(20),
     defaultValue: 'user',
     allowNull: false
   },
@@ -64,13 +67,11 @@ const User = sequelize.define('User', {
   timestamps: true,
   indexes: [
     {
-      unique: true,
-      fields: ['email']
-    },
-    {
+      name: 'idx_users_role',
       fields: ['role']
     },
     {
+      name: 'idx_users_isActive',
       fields: ['isActive']
     }
   ]

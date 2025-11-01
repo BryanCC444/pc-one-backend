@@ -1,76 +1,83 @@
 // server.js
-const express = require('express');
 const dotenv = require('dotenv');
-const db = require('./src/models'); // Importa todos los modelos y relaciones
-const serverConfig = require('./src/config/server.config'); // Importa la configuración del servidor
+const app = require('./src/app');
+const serverConfig = require('./src/config/server.config');
+const { initializeDatabase, closeDatabase } = require('./src/config/database');
 
+// Cargar variables de entorno
 dotenv.config();
 
-const app = express();
+// Variable para el servidor
+let server;
 
-// Middleware para parsear JSON
-app.use(express.json());
+// ==================== INICIAR APLICACIÓN ====================
+const startServer = async () => {
+    try {
+        // 1. Inicializar base de datos
+        await initializeDatabase(app);
 
-// Variable para guardar el estado de la conexión
-let dbConnected = false;
+        // 2. Iniciar servidor HTTP
+        server = app.listen(serverConfig.port, () => {
+            console.log(`\n${'='.repeat(60)}`);
+            console.log(`🚀 ${serverConfig.app.name} v${serverConfig.app.version}`);
+            console.log(`${'='.repeat(60)}`);
+            console.log(`📡 Servidor: http://localhost:${serverConfig.port}`);
+            console.log(`🌍 Entorno: ${serverConfig.nodeEnv}`);
+            console.log(`🔒 CORS: ${serverConfig.cors.origin}`);
+            console.log(`\n📍 Rutas disponibles:`);
+            console.log(`   - GET  http://localhost:${serverConfig.port}${serverConfig.app.apiPrefix}/`);
+            console.log(`   - GET  http://localhost:${serverConfig.port}${serverConfig.app.apiPrefix}/health`);
+            console.log(`   - POST http://localhost:${serverConfig.port}${serverConfig.app.apiPrefix}/auth/register`);
+            console.log(`   - POST http://localhost:${serverConfig.port}${serverConfig.app.apiPrefix}/auth/login`);
+            console.log(`   - GET  http://localhost:${serverConfig.port}${serverConfig.app.apiPrefix}/events`);
+            console.log(`${'='.repeat(60)}\n`);
+        });
 
-// Conexión a la base de datos y sincronización de modelos
-db.sequelize.authenticate()
-    .then(async () => {
-        console.log('✅ Conexión a la base de datos SQL Server exitosa.');
-        dbConnected = true;
-        
-        // Sincronizar modelos con la base de datos
-        // alter: true actualiza las tablas sin borrar datos
-        // force: false NO borra las tablas existentes
-        await db.sequelize.sync({ alter: true });
-        console.log('✅ Modelos sincronizados con la base de datos.');
-        console.log('📋 Tablas creadas/actualizadas:');
-        console.log('   - users');
-        console.log('   - categories');
-        console.log('   - events');
-        console.log('   - event_registrations');
-        console.log('   - confirmation_tokens');
-    })
-    .catch(err => {
-        console.error('❌ Error al conectar con la base de datos:', err.message);
-        dbConnected = false;
-    });
+    } catch (err) {
+        console.error('💥 Error al iniciar el servidor:', err);
+        process.exit(1);
+    }
+};
 
-// Ruta principal de verificación
-app.get('/', (req, res) => {
-    res.status(200).json({
-        success: true,
-        message: '✅ ¡API funcionando correctamente!',
-        api: {
-            name: serverConfig.app.name,
-            version: serverConfig.app.version,
-            environment: serverConfig.nodeEnv
-        },
-        database: {
-            connected: dbConnected,
-            status: dbConnected ? 'Conectado a SQL Server' : 'No conectado'
-        },
-        timestamp: new Date().toISOString()
-    });
+// ==================== GRACEFUL SHUTDOWN ====================
+const gracefulShutdown = async (signal) => {
+    console.log(`\n⚠️  Señal ${signal} recibida. Cerrando servidor...`);
+    
+    if (server) {
+        server.close(async () => {
+            console.log('🔌 Servidor HTTP cerrado.');
+            
+            try {
+                await closeDatabase();
+                console.log('✅ Cierre limpio completado.');
+                process.exit(0);
+            } catch (err) {
+                console.error('❌ Error durante el cierre:', err);
+                process.exit(1);
+            }
+        });
+    }
+
+    // Timeout de 10 segundos
+    setTimeout(() => {
+        console.error('⏰ Forzando cierre después de timeout.');
+        process.exit(1);
+    }, 10000);
+};
+
+// ==================== EVENT HANDLERS ====================
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
+process.on('uncaughtException', (err) => {
+    console.error('💥 Uncaught Exception:', err);
+    gracefulShutdown('uncaughtException');
 });
 
-// Ruta de health check
-app.get('/health', (req, res) => {
-    res.status(200).json({
-        status: dbConnected ? 'OK' : 'WARNING',
-        uptime: process.uptime(),
-        database: dbConnected,
-        timestamp: new Date().toISOString()
-    });
+process.on('unhandledRejection', (reason, promise) => {
+    console.error('💥 Unhandled Rejection at:', promise, 'reason:', reason);
+    gracefulShutdown('unhandledRejection');
 });
 
-// Iniciar servidor
-app.listen(serverConfig.port, () => {
-    console.log(`\n🚀 ${serverConfig.app.name} v${serverConfig.app.version}`);
-    console.log(`📡 Servidor corriendo en http://localhost:${serverConfig.port}`);
-    console.log(`🌍 Entorno: ${serverConfig.nodeEnv}`);
-    console.log(`\n📍 Rutas disponibles:`);
-    console.log(`   - GET http://localhost:${serverConfig.port}/`);
-    console.log(`   - GET http://localhost:${serverConfig.port}/health`);
-});
+// ==================== INICIAR ====================
+startServer();

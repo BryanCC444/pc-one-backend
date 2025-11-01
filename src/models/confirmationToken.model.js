@@ -11,7 +11,10 @@ const ConfirmationToken = sequelize.define('ConfirmationToken', {
   token: {
     type: DataTypes.STRING(255),
     allowNull: false,
-    unique: true,
+    unique: {
+      name: 'unique_token',
+      msg: 'Token ya existe'
+    },
     validate: {
       notEmpty: true
     }
@@ -92,25 +95,27 @@ const ConfirmationToken = sequelize.define('ConfirmationToken', {
   timestamps: true,
   indexes: [
     {
-      unique: true,
-      fields: ['token']
-    },
-    {
+      name: 'idx_confirmation_tokens_email',
       fields: ['email']
     },
     {
+      name: 'idx_confirmation_tokens_type',
       fields: ['type']
     },
     {
+      name: 'idx_confirmation_tokens_registrationId',
       fields: ['registrationId']
     },
     {
+      name: 'idx_confirmation_tokens_userId',
       fields: ['userId']
     },
     {
+      name: 'idx_confirmation_tokens_isUsed',
       fields: ['isUsed']
     },
     {
+      name: 'idx_confirmation_tokens_expiresAt',
       fields: ['expiresAt']
     }
   ]

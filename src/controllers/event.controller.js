@@ -1,71 +1,25 @@
 // src/controllers/event.controller.js
-const db = require('../models');
-const { Op } = require('sequelize');
+const eventService = require('../services/event.service');
+
+/**
+ * ==========================================
+ * EVENT CONTROLLER
+ * ==========================================
+ * Maneja peticiones HTTP y delega lógica al servicio.
+ * Responsabilidad: Request/Response, validación de entrada, códigos HTTP
+ */
 
 /**
  * Obtener todos los eventos con filtros y paginación
+ * GET /api/v1/events
  */
 const getAllEvents = async (req, res, next) => {
     try {
-        const { 
-            page = 1, 
-            limit = 10, 
-            categoryId, 
-            search,
-            status = 'published',
-            startDate,
-            endDate
-        } = req.query;
-
-        const offset = (page - 1) * limit;
-        const where = {};
-
-        // Filtros
-        if (categoryId) where.categoryId = categoryId;
-        if (status) where.status = status;
-        if (search) {
-            where[Op.or] = [
-                { title: { [Op.like]: `%${search}%` } },
-                { description: { [Op.like]: `%${search}%` } }
-            ];
-        }
-        if (startDate) {
-            where.startDate = { [Op.gte]: new Date(startDate) };
-        }
-        if (endDate) {
-            where.endDate = { [Op.lte]: new Date(endDate) };
-        }
-
-        const { count, rows: events } = await db.Event.findAndCountAll({
-            where,
-            limit: parseInt(limit),
-            offset: parseInt(offset),
-            include: [
-                {
-                    model: db.Category,
-                    as: 'category',
-                    attributes: ['id', 'name', 'slug', 'color']
-                },
-                {
-                    model: db.User,
-                    as: 'creator',
-                    attributes: ['id', 'name', 'email']
-                }
-            ],
-            order: [['startDate', 'ASC']]
-        });
-
+        const result = await eventService.getAllEvents(req.query);
+        
         res.status(200).json({
             success: true,
-            data: {
-                events,
-                pagination: {
-                    total: count,
-                    page: parseInt(page),
-                    limit: parseInt(limit),
-                    totalPages: Math.ceil(count / limit)
-                }
-            }
+            data: result
         });
     } catch (error) {
         next(error);
@@ -74,134 +28,117 @@ const getAllEvents = async (req, res, next) => {
 
 /**
  * Obtener evento por ID
+ * GET /api/v1/events/:id
  */
 const getEventById = async (req, res, next) => {
     try {
-        const { id } = req.params;
-
-        const event = await db.Event.findByPk(id, {
-            include: [
-                {
-                    model: db.Category,
-                    as: 'category',
-                    attributes: ['id', 'name', 'slug', 'color', 'icon']
-                },
-                {
-                    model: db.User,
-                    as: 'creator',
-                    attributes: ['id', 'name', 'email']
-                },
-                {
-                    model: db.EventRegistration,
-                    as: 'registrations',
-                    attributes: ['id', 'attendeeName', 'attendeeEmail', 'isConfirmed']
-                }
-            ]
-        });
-
-        if (!event) {
-            return res.status(404).json({
-                success: false,
-                message: 'Evento no encontrado'
-            });
-        }
-
+        const event = await eventService.getEventById(req.params.id);
+        
         res.status(200).json({
             success: true,
             data: { event }
         });
     } catch (error) {
+        if (error.message === 'Evento no encontrado') {
+            return res.status(404).json({
+                success: false,
+                message: error.message
+            });
+        }
         next(error);
     }
 };
 
 /**
  * Crear nuevo evento
+ * POST /api/v1/events
+ * 
+ * 🔒 REQUIERE: verifyToken middleware
  */
 const createEvent = async (req, res, next) => {
     try {
-        const eventData = {
-            ...req.body,
-            createdBy: req.user.id
-        };
-
-        const event = await db.Event.create(eventData);
-
+        const event = await eventService.createEvent(req.body, req.user.id);
+        
         res.status(201).json({
             success: true,
             message: 'Evento creado exitosamente',
             data: { event }
         });
     } catch (error) {
+        if (error.message.includes('requeridos') || error.message.includes('debe ser')) {
+            return res.status(400).json({
+                success: false,
+                message: error.message
+            });
+        }
         next(error);
     }
 };
 
 /**
  * Actualizar evento
+ * PUT /api/v1/events/:id
+ * 
+ * 🔒 REQUIERE: verifyToken middleware
  */
 const updateEvent = async (req, res, next) => {
     try {
-        const { id } = req.params;
-
-        const event = await db.Event.findByPk(id);
-        if (!event) {
-            return res.status(404).json({
-                success: false,
-                message: 'Evento no encontrado'
-            });
-        }
-
-        // Verificar permisos
-        if (event.createdBy !== req.user.id && req.user.role !== 'admin') {
-            return res.status(403).json({
-                success: false,
-                message: 'No tienes permiso para editar este evento'
-            });
-        }
-
-        await event.update(req.body);
-
+        const event = await eventService.updateEvent(
+            req.params.id, 
+            req.body, 
+            req.user.id, 
+            req.user.role
+        );
+        
         res.status(200).json({
             success: true,
             message: 'Evento actualizado exitosamente',
             data: { event }
         });
     } catch (error) {
+        if (error.message === 'Evento no encontrado') {
+            return res.status(404).json({
+                success: false,
+                message: error.message
+            });
+        }
+        if (error.message.includes('permiso') || error.message.includes('capacidad')) {
+            return res.status(403).json({
+                success: false,
+                message: error.message
+            });
+        }
         next(error);
     }
 };
 
 /**
  * Eliminar evento
+ * DELETE /api/v1/events/:id
+ * 
+ * 🔒 REQUIERE: verifyToken middleware
  */
 const deleteEvent = async (req, res, next) => {
     try {
-        const { id } = req.params;
-
-        const event = await db.Event.findByPk(id);
-        if (!event) {
-            return res.status(404).json({
-                success: false,
-                message: 'Evento no encontrado'
-            });
-        }
-
-        // Verificar permisos
-        if (event.createdBy !== req.user.id && req.user.role !== 'admin') {
-            return res.status(403).json({
-                success: false,
-                message: 'No tienes permiso para eliminar este evento'
-            });
-        }
-
-        await event.destroy();
-
+        await eventService.deleteEvent(req.params.id, req.user.id, req.user.role);
+        
         res.status(200).json({
             success: true,
             message: 'Evento eliminado exitosamente'
         });
     } catch (error) {
+        if (error.message === 'Evento no encontrado') {
+            return res.status(404).json({
+                success: false,
+                message: error.message
+            });
+        }
+        if (error.message.includes('permiso') || error.message.includes('registros')) {
+            return res.status(403).json({
+                success: false,
+                message: error.message
+            });
+        }
         next(error);
     }
 };

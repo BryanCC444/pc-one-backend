@@ -1,104 +1,122 @@
 // src/middlewares/auth.middleware.js
-const jwt = require('jsonwebtoken');
-const serverConfig = require('../config/server.config');
+const { verifyToken: verifyJWT, extractTokenFromHeader } = require('../utils/jwt.util');
 const db = require('../models');
 
 /**
- * Middleware para verificar el token JWT
- * Extrae el token del header Authorization y verifica su validez
+ * ==========================================
+ * MIDDLEWARE DE AUTENTICACIÓN JWT
+ * ==========================================
+ * Este middleware verifica el token Bearer en el header Authorization
+ * y adjunta el usuario autenticado a req.user
+ */
+
+/**
+ * Middleware: Verificar token JWT (OBLIGATORIO)
+ * 
+ * USO: Para rutas que REQUIEREN autenticación
+ * 
+ * @example
+ * router.get('/profile', verifyToken, controller.getProfile);
+ * router.post('/events', verifyToken, controller.createEvent);
  */
 const verifyToken = async (req, res, next) => {
     try {
-        // Obtener token del header
-        const authHeader = req.headers.authorization;
-        
-        if (!authHeader) {
+        // 1. Extraer token del header Authorization
+        const token = extractTokenFromHeader(req.headers.authorization);
+
+        if (!token) {
             return res.status(401).json({
                 success: false,
-                message: 'Token no proporcionado. Acceso denegado.'
+                message: 'No se proporcionó token de autenticación',
+                error: 'Token requerido en header: Authorization: Bearer <token>'
             });
         }
 
-        // Verificar formato: "Bearer TOKEN"
-        const parts = authHeader.split(' ');
-        if (parts.length !== 2 || parts[0] !== 'Bearer') {
+        // 2. Verificar y decodificar token
+        let decoded;
+        try {
+            decoded = verifyJWT(token);
+        } catch (error) {
             return res.status(401).json({
                 success: false,
-                message: 'Formato de token inválido. Usar: Bearer {token}'
+                message: error.message,
+                error: 'Token inválido o expirado'
             });
         }
 
-        const token = parts[1];
+        // 3. Verificar que el tipo sea 'access'
+        if (decoded.type !== 'access') {
+            return res.status(401).json({
+                success: false,
+                message: 'Tipo de token inválido',
+                error: 'Use un access token'
+            });
+        }
 
-        // Verificar token
-        const decoded = jwt.verify(token, serverConfig.jwt.secret);
-
-        // Buscar usuario en la base de datos
+        // 4. Buscar usuario en la base de datos
         const user = await db.User.findByPk(decoded.id, {
-            attributes: { exclude: ['password'] }
+            attributes: { exclude: ['password'] } // No devolver contraseña
         });
 
         if (!user) {
             return res.status(401).json({
                 success: false,
-                message: 'Usuario no encontrado. Token inválido.'
+                message: 'Usuario no encontrado',
+                error: 'El usuario asociado al token no existe'
             });
         }
 
-        // Verificar que el usuario esté activo
+        // 5. Verificar que el usuario esté activo
         if (!user.isActive) {
             return res.status(403).json({
                 success: false,
-                message: 'Usuario inactivo. Contacta al administrador.'
+                message: 'Usuario inactivo',
+                error: 'Tu cuenta ha sido desactivada'
             });
         }
 
-        // Adjuntar usuario al request para usarlo en otros middlewares/controladores
+        // 6. Adjuntar usuario a la petición
         req.user = user;
+        req.token = token;
+
         next();
-
     } catch (error) {
-        if (error.name === 'JsonWebTokenError') {
-            return res.status(401).json({
-                success: false,
-                message: 'Token inválido'
-            });
-        }
-        
-        if (error.name === 'TokenExpiredError') {
-            return res.status(401).json({
-                success: false,
-                message: 'Token expirado. Por favor inicia sesión nuevamente.'
-            });
-        }
-
+        console.error('Error en verifyToken middleware:', error);
         return res.status(500).json({
             success: false,
-            message: 'Error al verificar token',
+            message: 'Error al verificar autenticación',
             error: error.message
         });
     }
 };
 
 /**
- * Middleware para verificar roles específicos
- * @param  {...string} roles - Lista de roles permitidos (ej: 'admin', 'organizer')
+ * Middleware: Verificar roles (usa después de verifyToken)
+ * 
+ * USO: Para rutas que requieren roles específicos
+ * 
+ * @param {...String} allowedRoles - Roles permitidos
+ * @example
+ * router.delete('/events/:id', verifyToken, checkRole('admin', 'organizer'), controller.delete);
  */
-const checkRole = (...roles) => {
+const checkRole = (...allowedRoles) => {
     return (req, res, next) => {
         // Verificar que el usuario esté autenticado
         if (!req.user) {
             return res.status(401).json({
                 success: false,
-                message: 'Usuario no autenticado'
+                message: 'Autenticación requerida',
+                error: 'Debe estar autenticado para acceder a este recurso'
             });
         }
 
-        // Verificar que el rol del usuario esté en la lista de roles permitidos
-        if (!roles.includes(req.user.role)) {
+        // Verificar si el rol del usuario está en los roles permitidos
+        if (!allowedRoles.includes(req.user.role)) {
             return res.status(403).json({
                 success: false,
-                message: `Acceso denegado. Se requiere uno de los siguientes roles: ${roles.join(', ')}`
+                message: 'Acceso denegado',
+                error: `Se requiere uno de los siguientes roles: ${allowedRoles.join(', ')}`,
+                yourRole: req.user.role
             });
         }
 
@@ -107,20 +125,27 @@ const checkRole = (...roles) => {
 };
 
 /**
- * Middleware para verificar que el usuario esté verificado por email
+ * Middleware: Requerir email verificado (usa después de verifyToken)
+ * 
+ * USO: Para rutas que requieren email verificado
+ * 
+ * @example
+ * router.post('/events/:id/register', verifyToken, requireEmailVerification, controller.register);
  */
 const requireEmailVerification = (req, res, next) => {
     if (!req.user) {
         return res.status(401).json({
             success: false,
-            message: 'Usuario no autenticado'
+            message: 'Autenticación requerida'
         });
     }
 
     if (!req.user.isEmailVerified) {
         return res.status(403).json({
             success: false,
-            message: 'Email no verificado. Por favor verifica tu correo electrónico.'
+            message: 'Email no verificado',
+            error: 'Debes verificar tu email antes de realizar esta acción',
+            hint: 'Revisa tu correo electrónico para el enlace de verificación'
         });
     }
 
@@ -128,36 +153,45 @@ const requireEmailVerification = (req, res, next) => {
 };
 
 /**
- * Middleware opcional de autenticación
- * No falla si no hay token, pero si hay uno lo verifica
- * Útil para rutas que cambian comportamiento según si el usuario está autenticado
+ * Middleware: Autenticación OPCIONAL
+ * 
+ * USO: Para rutas públicas que cambian comportamiento si el usuario está autenticado
+ * 
+ * @example
+ * // Ejemplo: mostrar más detalles si el usuario está autenticado
+ * router.get('/events', optionalAuth, controller.getAllEvents);
  */
 const optionalAuth = async (req, res, next) => {
     try {
-        const authHeader = req.headers.authorization;
-        
-        if (!authHeader) {
+        const token = extractTokenFromHeader(req.headers.authorization);
+
+        if (!token) {
+            // No hay token, continuar sin autenticación
             req.user = null;
             return next();
         }
 
-        const parts = authHeader.split(' ');
-        if (parts.length !== 2 || parts[0] !== 'Bearer') {
+        // Intentar verificar token
+        try {
+            const decoded = verifyJWT(token);
+
+            if (decoded.type === 'access') {
+                const user = await db.User.findByPk(decoded.id, {
+                    attributes: { exclude: ['password'] }
+                });
+
+                if (user && user.isActive) {
+                    req.user = user;
+                }
+            }
+        } catch (error) {
+            // Token inválido o expirado, pero no es error porque es opcional
             req.user = null;
-            return next();
         }
 
-        const token = parts[1];
-        const decoded = jwt.verify(token, serverConfig.jwt.secret);
-
-        const user = await db.User.findByPk(decoded.id, {
-            attributes: { exclude: ['password'] }
-        });
-
-        req.user = user || null;
         next();
-
     } catch (error) {
+        console.error('Error en optionalAuth middleware:', error);
         req.user = null;
         next();
     }

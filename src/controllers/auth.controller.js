@@ -1,68 +1,37 @@
 // src/controllers/auth.controller.js
-const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
-const db = require('../models');
-const serverConfig = require('../config/server.config');
+const authService = require('../services/auth.service');
+
+/**
+ * ==========================================
+ * AUTH CONTROLLER
+ * ==========================================
+ * Maneja peticiones HTTP y delega lógica al servicio.
+ * Responsabilidad: Request/Response, validación de entrada, códigos HTTP
+ */
 
 /**
  * Registrar nuevo usuario
+ * POST /api/v1/auth/register
  */
 const register = async (req, res, next) => {
     try {
-        const { name, email, password, role = 'user' } = req.body;
-
-        // Validar campos requeridos
-        if (!name || !email || !password) {
-            return res.status(400).json({
-                success: false,
-                message: 'Nombre, email y contraseña son requeridos'
-            });
-        }
-
-        // Verificar si el usuario ya existe
-        const existingUser = await db.User.findOne({ where: { email } });
-        if (existingUser) {
-            return res.status(409).json({
-                success: false,
-                message: 'El email ya está registrado'
-            });
-        }
-
-        // Hash de la contraseña
-        const hashedPassword = await bcrypt.hash(password, 10);
-
-        // Crear usuario
-        const user = await db.User.create({
-            name,
-            email,
-            password: hashedPassword,
-            role,
-            isActive: true,
-            isEmailVerified: false
-        });
-
-        // Generar token JWT
-        const token = jwt.sign(
-            { id: user.id, email: user.email, role: user.role },
-            serverConfig.jwt.secret,
-            { expiresIn: serverConfig.jwt.expiresIn }
-        );
-
+        const result = await authService.register(req.body);
+        
         res.status(201).json({
             success: true,
             message: 'Usuario registrado exitosamente',
-            data: {
-                user: {
-                    id: user.id,
-                    name: user.name,
-                    email: user.email,
-                    role: user.role,
-                    isEmailVerified: user.isEmailVerified
-                },
-                token
-            }
+            data: result
         });
     } catch (error) {
+        if (error.message.includes('requeridos') || 
+            error.message.includes('inválido') || 
+            error.message.includes('debe tener') ||
+            error.message.includes('ya está registrado')) {
+            return res.status(400).json({
+                success: false,
+                message: error.message
+            });
+        }
         next(error);
     }
 };
@@ -108,25 +77,27 @@ const login = async (req, res, next) => {
             });
         }
 
-        // Generar token
-        const token = jwt.sign(
-            { id: user.id, email: user.email, role: user.role },
-            serverConfig.jwt.secret,
-            { expiresIn: serverConfig.jwt.expiresIn }
-        );
+        // Actualizar último login
+        await user.update({ lastLogin: new Date() });
+
+        // Generar tokens JWT
+        const tokens = generateTokenPair({
+            id: user.id,
+            email: user.email,
+            role: user.role,
+            name: user.name
+        });
+
+        // Responder
+        const userResponse = user.toJSON();
+        delete userResponse.password;
 
         res.status(200).json({
             success: true,
-            message: 'Inicio de sesión exitoso',
+            message: 'Login exitoso',
             data: {
-                user: {
-                    id: user.id,
-                    name: user.name,
-                    email: user.email,
-                    role: user.role,
-                    isEmailVerified: user.isEmailVerified
-                },
-                token
+                user: userResponse,
+                ...tokens
             }
         });
     } catch (error) {
@@ -148,21 +119,11 @@ const forgotPassword = async (req, res, next) => {
             });
         }
 
-        const user = await db.User.findOne({ where: { email } });
-        if (!user) {
-            // Por seguridad, no revelar si el email existe
-            return res.status(200).json({
-                success: true,
-                message: 'Si el email existe, recibirás instrucciones para recuperar tu contraseña'
-            });
-        }
-
-        // TODO: Generar token de recuperación y enviar email
-        // Por ahora solo respuesta de éxito
+        const result = await authService.forgotPassword(email);
 
         res.status(200).json({
             success: true,
-            message: 'Si el email existe, recibirás instrucciones para recuperar tu contraseña'
+            ...result
         });
     } catch (error) {
         next(error);
@@ -171,65 +132,77 @@ const forgotPassword = async (req, res, next) => {
 
 /**
  * Restablecer contraseña
+ * POST /api/v1/auth/reset-password
  */
 const resetPassword = async (req, res, next) => {
     try {
         const { token, newPassword } = req.body;
-
-        if (!token || !newPassword) {
-            return res.status(400).json({
-                success: false,
-                message: 'Token y nueva contraseña son requeridos'
-            });
-        }
-
-        // TODO: Verificar token y actualizar contraseña
+        
+        const result = await authService.resetPassword(token, newPassword);
         
         res.status(200).json({
             success: true,
-            message: 'Contraseña restablecida exitosamente'
+            ...result
         });
     } catch (error) {
+        if (error.message.includes('debe tener')) {
+            return res.status(400).json({
+                success: false,
+                message: error.message
+            });
+        }
         next(error);
     }
 };
 
 /**
- * Obtener perfil del usuario
+ * Obtener perfil del usuario autenticado
+ * GET /api/v1/auth/profile
+ * 
+ * 🔒 REQUIERE: verifyToken middleware
  */
 const getProfile = async (req, res, next) => {
     try {
+        const user = await authService.getProfile(req.user.id);
+        
         res.status(200).json({
             success: true,
-            data: {
-                user: req.user
-            }
+            message: 'Perfil obtenido exitosamente',
+            data: { user }
         });
     } catch (error) {
+        if (error.message === 'Usuario no encontrado') {
+            return res.status(404).json({
+                success: false,
+                message: error.message
+            });
+        }
         next(error);
     }
 };
 
 /**
- * Actualizar perfil
+ * Actualizar perfil del usuario autenticado
+ * PUT /api/v1/auth/profile
+ * 
+ * 🔒 REQUIERE: verifyToken middleware
  */
 const updateProfile = async (req, res, next) => {
     try {
-        const { name, phone } = req.body;
+        const user = await authService.updateProfile(req.user.id, req.body);
         
-        const updatedUser = await req.user.update({
-            name: name || req.user.name,
-            phone: phone || req.user.phone
-        });
-
         res.status(200).json({
             success: true,
             message: 'Perfil actualizado exitosamente',
-            data: {
-                user: updatedUser
-            }
+            data: { user }
         });
     } catch (error) {
+        if (error.message === 'Usuario no encontrado') {
+            return res.status(404).json({
+                success: false,
+                message: error.message
+            });
+        }
         next(error);
     }
 };

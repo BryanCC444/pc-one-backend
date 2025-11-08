@@ -47,7 +47,8 @@ module.exports = {
         secure: process.env.EMAIL_SECURE === 'true' || false,
         user: process.env.EMAIL_USER || '',
         password: process.env.EMAIL_PASS || '',
-        from: process.env.EMAIL_FROM || 'noreply@eventdirectory.com'
+        from: process.env.EMAIL_FROM || 'noreply@eventdirectory.com',
+        fromName: process.env.EMAIL_FROM_NAME || 'Event Directory'
     },
     
     // Configuración de paginación

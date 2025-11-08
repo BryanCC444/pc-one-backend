@@ -255,169 +255,714 @@ Tu código trabaja con objetos
 
 ---
 
-## 2. ESTRUCTURA DEL PROYECTO
+## 3. ESTRUCTURA DEL PROYECTO
+
+### 📁 Árbol de directorios completo
 
 ```
 event-directory-api/
-├── src/
-│   ├── config/               # Configuraciones
-│   │   ├── db.config.js      # Conexión a SQL Server
-│   │   ├── database.js       # Inicialización de BD
-│   │   └── server.config.js  # Variables de entorno
-│   │
-│   ├── models/               # Modelos de Sequelize
-│   │   ├── index.js          # Centraliza modelos y relaciones
-│   │   ├── user.model.js
-│   │   ├── category.model.js
-│   │   ├── event.model.js
-│   │   ├── eventRegistration.model.js
-│   │   └── confirmationToken.model.js
-│   │
-│   ├── repositories/         # Acceso a datos (CRUD)
-│   │   ├── event.repository.js
-│   │   └── user.repository.js
-│   │
-│   ├── services/             # Lógica de negocio
-│   │   ├── event.service.js
-│   │   └── auth.service.js
-│   │
-│   ├── controllers/          # Manejo de peticiones HTTP
-│   │   ├── event.controller.js
-│   │   └── auth.controller.js
-│   │
-│   ├── middlewares/          # Middlewares personalizados
-│   │   ├── auth.middleware.js
-│   │   ├── errorHandler.js
-│   │   └── notFound.js
-│   │
-│   ├── routes/               # Definición de rutas
-│   │   ├── index.js          # Router principal
-│   │   ├── auth.routes.js
-│   │   └── event.routes.js
-│   │
-│   ├── utils/                # Utilidades
-│   │   └── jwt.util.js       # Funciones para JWT
-│   │
-│   └── app.js                # Configuración de Express
 │
-├── server.js                 # Punto de entrada
-├── .env                      # Variables de entorno
-├── .env.example              # Plantilla de variables
-├── .gitignore
-├── package.json
-└── README.md
+├── 📁 src/                          # Código fuente principal
+│   │
+│   ├── 📁 config/                   # ⚙️ Configuraciones
+│   │   ├── db.config.js             # Conexión SQL Server (host, user, password)
+│   │   ├── database.js              # Inicialización de Sequelize
+│   │   └── server.config.js         # Variables de entorno (PORT, JWT_SECRET)
+│   │
+│   ├── 📁 models/                   # 🗄️ Modelos de datos (Tablas)
+│   │   ├── index.js                 # Centraliza modelos y relaciones
+│   │   ├── user.model.js            # Tabla: users
+│   │   ├── category.model.js        # Tabla: categories
+│   │   ├── event.model.js           # Tabla: events
+│   │   ├── eventRegistration.model.js # Tabla: event_registrations
+│   │   └── confirmationToken.model.js # Tabla: confirmation_tokens
+│   │
+│   ├── 📁 repositories/             # 💾 Acceso a datos (CRUD puro)
+│   │   ├── event.repository.js      # Queries de eventos
+│   │   └── user.repository.js       # Queries de usuarios
+│   │
+│   ├── 📁 services/                 # 🧠 Lógica de negocio
+│   │   ├── event.service.js         # Validaciones y reglas de eventos
+│   │   ├── auth.service.js          # Autenticación y registro
+│   │   └── email.service.js         # Envío de correos
+│   │
+│   ├── 📁 controllers/              # 🌐 Manejo de HTTP
+│   │   ├── event.controller.js      # Endpoints de eventos
+│   │   └── auth.controller.js       # Endpoints de autenticación
+│   │
+│   ├── 📁 middlewares/              # 🛡️ Funciones intermedias
+│   │   ├── auth.middleware.js       # Verificación de JWT
+│   │   ├── errorHandler.js          # Manejo global de errores
+│   │   └── notFound.js              # Respuesta 404
+│   │
+│   ├── 📁 routes/                   # 🛣️ Definición de rutas
+│   │   ├── index.js                 # Router principal (agrupa todas)
+│   │   ├── auth.routes.js           # Rutas: /auth/*
+│   │   └── event.routes.js          # Rutas: /events/*
+│   │
+│   ├── 📁 utils/                    # 🔧 Utilidades reutilizables
+│   │   └── jwt.util.js              # Generar/verificar tokens JWT
+│   │
+│   └── 📄 app.js                    # Configuración de Express
+│
+├── 📄 server.js                     # 🚀 Punto de entrada (inicia servidor)
+├── 📄 .env                          # 🔐 Variables de entorno (NO SUBIR A GIT)
+├── 📄 .env.example                  # 📋 Plantilla de .env
+├── 📄 .gitignore                    # 🚫 Archivos ignorados por Git
+├── 📄 package.json                  # 📦 Dependencias y scripts
+├── 📄 package-lock.json             # 🔒 Versiones exactas de dependencias
+├── 📄 README.md                     # 📖 Documentación del proyecto
+├── 📄 MANUAL_PROYECTO.md            # 📚 Este manual
+└── 📄 GUIA_JWT.md                   # 🔑 Guía de JWT
+```
+
+### 📌 Propósito de cada carpeta
+
+| Carpeta | Responsabilidad | Ejemplo de archivo |
+|---------|-----------------|-------------------|
+| **config/** | Configuración de BD, variables de entorno | `db.config.js` → credenciales SQL Server |
+| **models/** | Definición de tablas y relaciones | `user.model.js` → define campos de tabla users |
+| **repositories/** | Operaciones CRUD directas a BD | `findAll()`, `create()`, `update()` |
+| **services/** | Lógica de negocio, validaciones | Validar que usuario sea admin |
+| **controllers/** | Recibir petición HTTP, enviar respuesta | `req.body` → `res.json()` |
+| **middlewares/** | Funciones que procesan peticiones | Verificar token JWT antes de endpoint |
+| **routes/** | Definir URLs y métodos HTTP | `GET /events`, `POST /auth/login` |
+| **utils/** | Funciones reutilizables | Generar token JWT, enviar email |
+
+### 🔄 Flujo de una petición HTTP (Ejemplo detallado)
+
+```
+1. Cliente → POST /api/v1/auth/login
+             { email: "user@test.com", password: "123456" }
+
+2. server.js → Inicia Express
+
+3. app.js → Configura middlewares globales
+            ├─ helmet() (seguridad)
+            ├─ cors() (permite otros dominios)
+            ├─ express.json() (parsea JSON)
+            └─ morgan() (logger)
+
+4. routes/index.js → Redirige a auth.routes.js
+
+5. auth.routes.js → Encuentra ruta POST /login
+                    → Ejecuta authController.login
+
+6. middlewares/auth.middleware.js (si aplica)
+   └─ verifyToken() → Verifica JWT si la ruta lo requiere
+
+7. controllers/auth.controller.js
+   └─ login(req, res, next)
+       ├─ Valida entrada (req.body)
+       ├─ Llama a authService.login()
+       └─ Devuelve res.json()
+
+8. services/auth.service.js
+   └─ login(credentials)
+       ├─ Validaciones de negocio
+       ├─ Llama a userRepository.findByEmail()
+       ├─ Compara contraseña con bcrypt
+       └─ Genera token JWT
+
+9. repositories/user.repository.js
+   └─ findByEmail(email)
+       └─ Ejecuta query: User.findOne({ where: { email } })
+
+10. models/user.model.js
+    └─ Define estructura de tabla 'users'
+
+11. Base de datos SQL Server
+    └─ Ejecuta SELECT * FROM users WHERE email = '...'
+
+12. Respuesta viaja de vuelta:
+    DB → Model → Repository → Service → Controller → Cliente
+
+13. Cliente recibe:
+    {
+      "success": true,
+      "data": {
+        "user": { id: 1, name: "...", email: "..." },
+        "accessToken": "eyJhbGci...",
+        "refreshToken": "eyJhbGci...",
+        "expiresIn": "24h"
+      }
+    }
+```
+
+### 🎯 Separación de responsabilidades
+
+**❌ INCORRECTO (todo en un archivo):**
+```javascript
+// server.js (TODO JUNTO - MAL)
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const app = express();
+
+app.post('/login', async (req, res) => {
+    // Validación
+    if (!req.body.email) return res.status(400).json({ error: 'Email requerido' });
+    
+    // Query directa
+    const user = await db.User.findOne({ where: { email: req.body.email } });
+    
+    // Lógica de negocio
+    const isValid = await bcrypt.compare(req.body.password, user.password);
+    
+    // Generación de token
+    const token = jwt.sign({ id: user.id }, 'SECRET');
+    
+    res.json({ token });
+});
+```
+
+**✅ CORRECTO (separado en capas):**
+```javascript
+// routes/auth.routes.js
+router.post('/login', authController.login);
+
+// controllers/auth.controller.js
+const login = async (req, res, next) => {
+    const result = await authService.login(req.body);
+    res.json({ success: true, data: result });
+};
+
+// services/auth.service.js
+const login = async (credentials) => {
+    const user = await userRepository.findByEmail(credentials.email);
+    const isValid = await bcrypt.compare(credentials.password, user.password);
+    return generateTokenPair(user);
+};
+
+// repositories/user.repository.js
+const findByEmail = (email) => {
+    return User.findOne({ where: { email } });
+};
 ```
 
 ---
 
-## 3. CONFIGURACIÓN INICIAL
+## 4. CONFIGURACIÓN INICIAL
 
-### 🔐 Archivo `.env`
+### 🔐 Archivo `.env` (Variables de entorno)
+
+El archivo `.env` almacena configuración sensible que NO debe subirse a Git:
 
 ```env
-# Base de datos SQL Server
-DB_HOST=DESKTOP-HECB7G0
-DB_USER=sa
-DB_PASSWORD=Pass123
-DB_NAME=events_db
-DB_PORT=1433
+# ==========================================
+# CONFIGURACIÓN DE BASE DE DATOS SQL SERVER
+# ==========================================
+DB_HOST=DESKTOP-HECB7G0          # Nombre del servidor SQL
+DB_USER=sa                        # Usuario de SQL Server
+DB_PASSWORD=Pass123               # Contraseña (CAMBIAR en producción)
+DB_NAME=events_db                 # Nombre de la base de datos
+DB_PORT=1433                      # Puerto (por defecto 1433)
 
-# Servidor
-PORT=3000
-NODE_ENV=development
+# ==========================================
+# CONFIGURACIÓN DEL SERVIDOR
+# ==========================================
+PORT=3000                         # Puerto donde corre Express
+NODE_ENV=development              # Entorno: development | production | test
 
-# JWT (Generar con: node -e "console.log(require('crypto').randomBytes(64).toString('hex'))")
+# ==========================================
+# CONFIGURACIÓN DE JWT (JSON Web Token)
+# ==========================================
+# ⚠️ GENERAR CLAVE SEGURA CON:
+# node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 JWT_SECRET=92af0cd65715ac0c8a77eab101863e2f304c1113ddeb426d3d77e634b0cce56b6a43e9155c88ca455340b23a35bd81b4db64a4f023460d2a005110d4ebf72ced
-JWT_EXPIRES_IN=24h
-JWT_REFRESH_EXPIRES_IN=7d
-JWT_ISSUER=event-directory-api
-JWT_AUDIENCE=event-directory-app
+JWT_EXPIRES_IN=24h                # Token de acceso: 15m, 1h, 24h, 7d
+JWT_REFRESH_EXPIRES_IN=7d         # Refresh token: 7d, 30d, 90d
+JWT_ISSUER=event-directory-api    # Quién emite el token
+JWT_AUDIENCE=event-directory-app  # Para quién es el token
 
-# Email (Nodemailer)
+# ==========================================
+# CONFIGURACIÓN DE EMAIL (Nodemailer)
+# ==========================================
 EMAIL_SERVICE=gmail
 EMAIL_USER=tu.correo@gmail.com
-EMAIL_PASS=tu_password_app
+EMAIL_PASS=tu_password_app        # Password de aplicación de Gmail
 EMAIL_FROM=noreply@eventdirectory.com
 
-# CORS
-CORS_ORIGIN=*
+# ==========================================
+# CONFIGURACIÓN DE CORS
+# ==========================================
+CORS_ORIGIN=*                     # * = todos (desarrollo) | http://miapp.com (producción)
 ```
 
-### 📝 Scripts en `package.json`
+### 📝 ¿Cómo usar variables de entorno?
+
+**1. Cargar dotenv al inicio:**
+```javascript
+// server.js (PRIMERO DE TODO)
+require('dotenv').config();
+
+console.log(process.env.PORT); // 3000
+console.log(process.env.DB_NAME); // events_db
+```
+
+**2. Acceder a variables:**
+```javascript
+// src/config/server.config.js
+module.exports = {
+    port: process.env.PORT || 3000,
+    nodeEnv: process.env.NODE_ENV || 'development',
+    jwt: {
+        secret: process.env.JWT_SECRET,
+        expiresIn: process.env.JWT_EXPIRES_IN || '24h',
+        issuer: process.env.JWT_ISSUER,
+        audience: process.env.JWT_AUDIENCE
+    }
+};
+```
+
+### 📋 Scripts en `package.json`
 
 ```json
 {
+  "name": "event-directory-api",
+  "version": "1.0.0",
+  "description": "API REST para gestión de eventos",
+  "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
     "test": "echo \"Error: no test specified\" && exit 1"
-  }
+  },
+  "keywords": ["events", "api", "rest", "jwt", "sequelize"],
+  "author": "Tu Nombre",
+  "license": "ISC"
 }
 ```
 
 ### ▶️ Comandos de ejecución
 
 ```bash
-# Desarrollo (auto-reload)
+# Desarrollo (auto-reload con nodemon)
 npm run dev
 
 # Producción
 npm start
+
+# Ver logs en tiempo real
+npm run dev | grep "Error"
+```
+
+### 🔒 Seguridad: ¿Qué NO subir a Git?
+
+**Archivo `.gitignore`:**
+```gitignore
+# Node modules
+node_modules/
+
+# Variables de entorno (¡IMPORTANTE!)
+.env
+.env.local
+.env.*.local
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+```
+
+### 🎓 Diferencia entre `.env` y `.env.example`
+
+| Archivo | Propósito | ¿Subir a Git? |
+|---------|-----------|---------------|
+| `.env` | Valores REALES (contraseñas, secrets) | ❌ NO |
+| `.env.example` | Plantilla SIN valores sensibles | ✅ SÍ |
+
+**Ejemplo `.env.example`:**
+```env
+DB_HOST=localhost
+DB_USER=tu_usuario
+DB_PASSWORD=tu_password
+DB_NAME=events_db
+JWT_SECRET=GENERA_CON_CRYPTO_RANDOMBYTES
+```
+
+### 🚀 Pasos para iniciar el proyecto
+
+```bash
+# 1. Clonar repositorio
+git clone https://github.com/tu-usuario/event-directory-api.git
+cd event-directory-api
+
+# 2. Instalar dependencias
+npm install
+
+# 3. Copiar plantilla de variables de entorno
+copy .env.example .env          # Windows
+# o
+cp .env.example .env            # Linux/Mac
+
+# 4. Editar .env con tus valores reales
+notepad .env                    # Windows
+# o
+nano .env                       # Linux
+
+# 5. Generar JWT_SECRET seguro
+node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+
+# 6. Crear base de datos en SQL Server
+# Ejecutar en SQL Server Management Studio:
+# CREATE DATABASE events_db;
+
+# 7. Iniciar servidor
+npm run dev
+
+# 8. Verificar que está corriendo
+# Abrir navegador: http://localhost:3000/api/v1/health
 ```
 
 ---
 
-## 4. ARQUITECTURA CSR
+## 5. ARQUITECTURA CSR EXPLICADA
 
-### 🏗️ Patrón Controller-Service-Repository
+### 🏗️ ¿Qué es el patrón Controller-Service-Repository?
+
+Es una arquitectura en **3 capas** que separa responsabilidades:
 
 ```
-┌─────────────┐
-│   Cliente   │
-└──────┬──────┘
-       │ HTTP Request
-       ▼
-┌─────────────────┐
-│   Controller    │ → Maneja peticiones HTTP (req/res)
-└────────┬────────┘   Valida entrada, envía respuestas
-         │
-         ▼
-┌─────────────────┐
-│    Service      │ → Lógica de negocio
-└────────┬────────┘   Validaciones, reglas, permisos
-         │
-         ▼
-┌─────────────────┐
-│   Repository    │ → Acceso a datos (CRUD)
-└────────┬────────┘   Queries a la base de datos
-         │
-         ▼
-┌─────────────────┐
-│     Model       │ → Definición de tabla
-└────────┬────────┘   Estructura de datos
-         │
-         ▼
-┌─────────────────┐
-│    Database     │ → SQL Server
-└─────────────────┘
+                    Cliente (Postman, React, Angular, etc.)
+                              ↓ HTTP Request
+                    ┌─────────────────────┐
+                    │    🌐 CONTROLLER     │
+                    │  Capa HTTP/REST      │
+                    │  · req.body          │
+                    │  · req.params        │
+                    │  · res.json()        │
+                    │  · res.status()      │
+                    └──────────┬───────────┘
+                               ↓
+                    ┌─────────────────────┐
+                    │    🧠 SERVICE        │
+                    │  Lógica de negocio   │
+                    │  · Validaciones      │
+                    │  · Permisos          │
+                    │  · Reglas de negocio │
+                    │  · Cálculos          │
+                    └──────────┬───────────┘
+                               ↓
+                    ┌─────────────────────┐
+                    │   💾 REPOSITORY      │
+                    │  Acceso a datos      │
+                    │  · findAll()         │
+                    │  · create()          │
+                    │  · update()          │
+                    │  · delete()          │
+                    └──────────┬───────────┘
+                               ↓
+                    ┌─────────────────────┐
+                    │    🗄️ MODEL          │
+                    │  Definición tabla    │
+                    │  · Campos            │
+                    │  · Tipos de datos    │
+                    │  · Relaciones        │
+                    └──────────┬───────────┘
+                               ↓
+                         SQL Server
 ```
 
 ### 📌 Responsabilidades de cada capa
 
-| Capa | Responsabilidad | Ejemplo |
-|------|----------------|---------|
-| **Controller** | Maneja HTTP (req/res), códigos de estado | `res.status(200).json(...)` |
-| **Service** | Lógica de negocio, validaciones, permisos | Validar que el usuario sea el creador |
-| **Repository** | Acceso a datos, queries SQL | `findAll()`, `create()`, `update()` |
-| **Model** | Definición de estructura de tabla | Campos, tipos, validaciones |
+| Capa | ¿Qué hace? | ¿Qué NO hace? | Ejemplo |
+|------|------------|---------------|---------|
+| **Controller** | Manejar HTTP: recibe `req`, devuelve `res` | ❌ NO hace queries a BD | `res.status(200).json(data)` |
+| **Service** | Lógica de negocio, validaciones, permisos | ❌ NO conoce `req`/`res` | `if (user.role !== 'admin') throw Error()` |
+| **Repository** | CRUD puro: `findAll`, `create`, `update` | ❌ NO valida reglas de negocio | `Event.findAll({ where: { ... } })` |
+| **Model** | Define estructura de tabla | ❌ NO ejecuta queries | `title: DataTypes.STRING` |
+
+### 💡 Ejemplo completo: Crear un evento
+
+#### 1️⃣ **Route** (define la URL)
+```javascript
+// src/routes/event.routes.js
+const router = require('express').Router();
+const eventController = require('../controllers/event.controller');
+const { verifyToken } = require('../middlewares/auth.middleware');
+
+router.post('/', verifyToken, eventController.createEvent);
+//             ↑ Middleware    ↑ Controlador
+```
+
+#### 2️⃣ **Controller** (maneja HTTP)
+```javascript
+// src/controllers/event.controller.js
+const eventService = require('../services/event.service');
+
+const createEvent = async (req, res, next) => {
+    try {
+        // 1. Obtener datos de la petición
+        const eventData = req.body;
+        const userId = req.user.id; // viene del middleware verifyToken
+        
+        // 2. Delegar al servicio
+        const newEvent = await eventService.createEvent(eventData, userId);
+        
+        // 3. Responder con éxito
+        res.status(201).json({
+            success: true,
+            message: 'Evento creado exitosamente',
+            data: { event: newEvent }
+        });
+    } catch (error) {
+        // 4. Manejar errores
+        next(error);
+    }
+};
+
+module.exports = { createEvent };
+```
+
+**Responsabilidades del Controller:**
+- ✅ Extraer datos de `req.body`, `req.params`, `req.user`
+- ✅ Llamar al Service
+- ✅ Enviar respuesta HTTP con código de estado apropiado
+- ✅ Manejar errores
+
+**NO hace:**
+- ❌ Validaciones de negocio (eso es del Service)
+- ❌ Queries a la BD (eso es del Repository)
+
+#### 3️⃣ **Service** (lógica de negocio)
+```javascript
+// src/services/event.service.js
+const eventRepository = require('../repositories/event.repository');
+
+const createEvent = async (eventData, userId) => {
+    // 1. Validar datos de entrada
+    if (!eventData.title || eventData.title.length < 3) {
+        throw new Error('El título debe tener al menos 3 caracteres');
+    }
+    
+    if (!eventData.description) {
+        throw new Error('La descripción es requerida');
+    }
+    
+    // 2. Validar maxCapacity
+    if (eventData.maxCapacity && eventData.maxCapacity < 1) {
+        throw new Error('La capacidad máxima debe ser mayor a 0');
+    }
+    
+    // 3. Establecer valores por defecto
+    const eventToCreate = {
+        ...eventData,
+        createdBy: userId,
+        availableSpots: eventData.maxCapacity || null,
+        status: 'draft', // Por defecto está en borrador
+        slug: eventData.title.toLowerCase().replace(/\s+/g, '-')
+    };
+    
+    // 4. Delegar al repository para guardar en BD
+    const newEvent = await eventRepository.create(eventToCreate);
+    
+    // 5. Retornar evento creado
+    return newEvent;
+};
+
+module.exports = { createEvent };
+```
+
+**Responsabilidades del Service:**
+- ✅ Validar reglas de negocio
+- ✅ Verificar permisos
+- ✅ Calcular valores derivados (slug, availableSpots)
+- ✅ Coordinar múltiples repositories si es necesario
+- ✅ Lanzar errores descriptivos
+
+**NO hace:**
+- ❌ Conocer de `req` o `res` (no sabe que viene de HTTP)
+- ❌ Queries directas a BD (usa el Repository)
+
+#### 4️⃣ **Repository** (acceso a datos)
+```javascript
+// src/repositories/event.repository.js
+const db = require('../models');
+
+const create = async (eventData) => {
+    // Solo ejecuta la query de Sequelize
+    return await db.Event.create(eventData);
+};
+
+const findAll = async (filters = {}) => {
+    return await db.Event.findAll({
+        where: filters,
+        include: [
+            { model: db.Category, as: 'category' },
+            { model: db.User, as: 'creator', attributes: ['id', 'name', 'email'] }
+        ],
+        order: [['createdAt', 'DESC']]
+    });
+};
+
+const findById = async (id) => {
+    return await db.Event.findByPk(id, {
+        include: [
+            { model: db.Category, as: 'category' },
+            { model: db.User, as: 'creator', attributes: ['id', 'name', 'email'] },
+            { model: db.EventRegistration, as: 'registrations' }
+        ]
+    });
+};
+
+const update = async (id, updateData) => {
+    const event = await db.Event.findByPk(id);
+    if (!event) return null;
+    return await event.update(updateData);
+};
+
+const deleteEvent = async (id) => {
+    const event = await db.Event.findByPk(id);
+    if (!event) return null;
+    await event.destroy();
+    return event;
+};
+
+module.exports = {
+    create,
+    findAll,
+    findById,
+    update,
+    deleteEvent
+};
+```
+
+**Responsabilidades del Repository:**
+- ✅ Ejecutar queries con Sequelize
+- ✅ Incluir relaciones (`include`)
+- ✅ Ordenar y filtrar resultados
+- ✅ Retornar datos crudos de BD
+
+**NO hace:**
+- ❌ Validar reglas de negocio
+- ❌ Verificar permisos
+- ❌ Lanzar errores de validación (solo errores de BD)
+
+#### 5️⃣ **Model** (definición de tabla)
+```javascript
+// src/models/event.model.js
+module.exports = (sequelize, DataTypes) => {
+    const Event = sequelize.define('Event', {
+        id: {
+            type: DataTypes.INTEGER,
+            primaryKey: true,
+            autoIncrement: true
+        },
+        title: {
+            type: DataTypes.STRING(200),
+            allowNull: false
+        },
+        description: {
+            type: DataTypes.TEXT,
+            allowNull: true
+        },
+        slug: {
+            type: DataTypes.STRING(250),
+            unique: true
+        },
+        maxCapacity: {
+            type: DataTypes.INTEGER,
+            allowNull: true
+        },
+        availableSpots: {
+            type: DataTypes.INTEGER,
+            allowNull: true
+        },
+        status: {
+            type: DataTypes.ENUM('draft', 'published', 'cancelled', 'completed'),
+            defaultValue: 'draft'
+        }
+    }, {
+        tableName: 'events',
+        timestamps: true // createdAt, updatedAt
+    });
+    
+    return Event;
+};
+```
 
 ### ✅ Ventajas del patrón CSR
 
-- ✅ **Separación de responsabilidades** - Cada capa tiene un propósito claro
-- ✅ **Reutilización** - Servicios y repositories pueden usarse en múltiples endpoints
-- ✅ **Testeable** - Fácil hacer unit tests de cada capa
-- ✅ **Mantenible** - Cambios en BD solo afectan repositories
-- ✅ **Escalable** - Agregar funcionalidad sin duplicar código
+| Beneficio | Explicación | Ejemplo |
+|-----------|-------------|---------|
+| **Reutilización** | Un repository puede usarse en múltiples services | `userRepository.findById()` usado en auth y perfil |
+| **Testeable** | Cada capa se prueba independientemente | Mock del repository para testear service |
+| **Mantenible** | Cambios en BD solo afectan repositories | Cambiar Sequelize por Prisma: solo editar repositories |
+| **Escalable** | Fácil agregar funcionalidades | Nuevo endpoint solo necesita nuevo controller |
+| **Claridad** | Cada archivo tiene un propósito claro | Leer `event.service.js` y entender lógica de eventos |
+
+### ❌ Antipatrones comunes (qué evitar)
+
+**1. Controller con lógica de negocio:**
+```javascript
+// ❌ MAL
+const createEvent = async (req, res) => {
+    if (req.body.maxCapacity < 1) { // ← validación en controller
+        return res.status(400).json({ error: 'Capacidad inválida' });
+    }
+    const event = await db.Event.create(req.body); // ← query directa
+    res.json(event);
+};
+
+// ✅ BIEN
+const createEvent = async (req, res) => {
+    const event = await eventService.createEvent(req.body, req.user.id);
+    res.status(201).json({ success: true, data: { event } });
+};
+```
+
+**2. Service con queries directas:**
+```javascript
+// ❌ MAL
+const createEvent = async (eventData) => {
+    // Service NO debe hacer queries directas
+    const event = await db.Event.create(eventData);
+    return event;
+};
+
+// ✅ BIEN
+const createEvent = async (eventData) => {
+    // Service usa el repository
+    const event = await eventRepository.create(eventData);
+    return event;
+};
+```
+
+**3. Repository con validaciones de negocio:**
+```javascript
+// ❌ MAL
+const create = async (eventData) => {
+    if (eventData.maxCapacity < 1) { // ← validación en repository
+        throw new Error('Capacidad inválida');
+    }
+    return await db.Event.create(eventData);
+};
+
+// ✅ BIEN
+const create = async (eventData) => {
+    // Repository solo ejecuta query
+    return await db.Event.create(eventData);
+};
+```
+
+### 🎓 Regla mnemotécnica
+
+```
+Controller → "HTTP Police"      → Solo maneja req/res
+Service    → "Business Brain"    → Piensa y valida
+Repository → "Database Worker"   → Solo ejecuta queries
+Model      → "Table Blueprint"   → Solo define estructura
+```
 
 ---
 

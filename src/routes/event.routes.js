@@ -12,13 +12,13 @@ const { verifyToken, checkRole, optionalAuth } = require('../middlewares/auth.mi
  */
 
 // ==================== RUTAS PÚBLICAS (sin autenticación) ====================
-router.get('/', checkRole('admin'), eventController.getAllEvents);
+router.get('/',  checkRole('admin'), eventController.getAllEvents);
 router.get('/:id', eventController.getEventById);
 
 // ==================== RUTAS PROTEGIDAS (sin implementar aún) ====================
 router.post('/', eventController.createEvent);
 router.put('/:id', eventController.updateEvent);
-router.delete('/:id', eventController.deleteEvent);
+router.delete('/:id' ,checkRole('admin'), eventController.deleteEvent);
 
 /**
  * ==========================================

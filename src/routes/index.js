@@ -4,6 +4,7 @@ const router = express.Router();
 const serverConfig = require('../config/server.config');
 const authRoutes = require('./auth.routes');
 const eventRoutes = require('./event.routes');
+const emailRoutes = require('./email.routes');
 
 // Ruta principal de bienvenida/verificación
 router.get('/', (req, res) => {
@@ -24,6 +25,7 @@ router.get('/', (req, res) => {
         endpoints: {
             auth: `${serverConfig.app.apiPrefix}/auth`,
             events: `${serverConfig.app.apiPrefix}/events`,
+            email: `${serverConfig.app.apiPrefix}/email`,
             health: `${serverConfig.app.apiPrefix}/health`
         },
         timestamp: new Date().toISOString()
@@ -56,5 +58,8 @@ router.use('/auth', authRoutes);
 
 // Rutas de eventos
 router.use('/events', eventRoutes);
+
+// Rutas de email
+router.use('/email', emailRoutes);
 
 module.exports = router;

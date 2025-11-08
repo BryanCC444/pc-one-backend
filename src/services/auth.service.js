@@ -63,6 +63,13 @@ class AuthService {
             name: user.name
         });
 
+        // Enviar email de bienvenida (sin bloquear el registro)
+        const emailService = require('./email.service');
+        emailService.sendWelcomeEmail(user).catch(err => {
+            console.error('⚠️ Error al enviar email de bienvenida:', err.message);
+            // No fallar el registro si el email falla
+        });
+
         // Preparar respuesta (sin contraseña)
         const userResponse = user.toJSON();
         delete userResponse.password;

@@ -28,6 +28,10 @@ const initializeDatabase = async (app) => {
         console.log('   - event_registrations');
         console.log('   - confirmation_tokens');
 
+        // Verificar conexión de email
+        const emailService = require('../services/email.service');
+        await emailService.verifyConnection();
+
         return true;
 
     } catch (err) {
